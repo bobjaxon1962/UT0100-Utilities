@@ -1,0 +1,80 @@
+/*****************************************************************·*/
+/* JAX400 Software Program Description & Modiffication Log        ·*/
+/*****************************************************************·*/
+/*                                                                ·*/
+/* Program Name : UT0100C                                         ·*/
+/* Program Descr: CLLE Program to create the BNDDIR, MODULE,      ·*/
+/*                SRVPMG for the Utility                          ·*/
+/* Copyright (c) 2026 - JAX400 Software (bobjaxon1962)             */
+/* Licensed under the MIT License. See LICENSE file in repo root.  */                                                             ·*/
+/*                                                                ·*/
+/*                                                                ·*/
+/*                                                                ·*/
+/*================================================================·*/
+/* Modification Log                                               ·*/
+/*================================================================·*/
+/*Control#       Date    Pgmr  Description                        ·*/
+/*-----------  --------  ----  -----------------------------------·*/
+/*                                                                ·*/
+/*****************************************************************·*/
+
+    PGM
+
+/* Program Defined Variables                                      ·*/
+    DCL &Lib       *char   10 Value('BJAXON621')
+    DCL &Root      *char   64 Value('/home/bjaxon62/mysrc')  
+    
+/* Global Message Monitor Variables                               ·*/
+    DCL &MsgDta    *char  256
+    DCL &MsgF      *char   10
+    DCL &MsgFLib   *char   10
+    DCL &MsgID     *char    7
+    DCL &MsgType   *char   10
+    DCL &RtnType   *char    2
+
+/**************** Global Message Monitor *************************·*/
+    MONMSG MsgID(CPF0000) +
+       Exec(Goto (Error))
+/*****************************************************************·*/
+
+/*================================================================·*/
+/* Program Mainline                                               ·*/
+/*================================================================·*/
+/* Step 1. Create the  Binding Directory                          ·*/
+     CRTBNDDIR BndDir(&Lib/UT0100) +
+               Text('UT0100 Binding Directory')
+        MONMSG Msgid(CPF98122 CPF2112)
+
+/* Step 2. Ccompile RPGLE Module from IFS (omit SRCFILE and SRCMBR)*/
+     CRTRPGMOD Module(*curlib/UT0100) +
+               SrcSstmF(&Root |< '/qrpgle/ut0100.rpgle') +
+               IncDir(&Root) DbgView(*source) Replace(*yes)
+        MONMSG Msgid(RNS9309)
+
+/* Step 3. Create the Service Program using binder src on IFS      */
+     CRTSRVPGM SrvPpgm(&Lib/UT0100) +
+               Module(&Lib/UT0100) Export(*srcfile) +
+               SrcStmF(&Root |< '/qsysrc/ut0100.bnd') +
+               Replace(*yes)
+        MONMSG Msgid(CPF5D05 CPF5D12)
+
+/* Step 4. Add the Service Proogram to the Binding Directory       */
+     ADDBINDIRE BndDir(&Lib/UT0100) +
+                Obj((&Lib/UT0100 *srvpgm))
+        MONMSG Msgid(CPF5D0B)
+
+/*End the program                                                 ·*/
+    Goto (PgmEnd)
+
+/*Error Handler                                                   ·*/
+Error:
+    RCVMSG MsgType(*last) MsgDta(&MsgDta) MsgID(&MsgID) +
+           RtnType(&RtnType) MsgF(&MsgF) SndMsgFLib(&MsgFLib)
+
+    SNDPGMMSG MsgID(&MsgID) MsgF(&MsgF) MsgType(*escape) +
+              MsgDta(&MsgDta)
+
+/*End of Program                                                  ·*/
+PgmEnd:
+    Return
+    EndPgm
